@@ -1,0 +1,44 @@
+# Build first:  mvn clean package -DskipTests
+# Run:          docker compose up --build --scale content-service=2 --scale usage-service=2
+x-common: &common
+  environment:
+    EUREKA_URL: http://eureka-server:8761/eureka
+    JWT_SECRET: ${JWT_SECRET:-scholarsphere-super-secret-key-change-me-in-production-2026}
+    DB_HOST: host.docker.internal
+    DB_PORT: 5433
+    DB_NAME: root
+    DB_USER: root
+    DB_PASSWORD: admin
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    - eureka-server
+services:
+  eureka-server:
+    build: ./eureka-server
+    ports: ["8761:8761"]
+  api-gateway:
+    build: ./api-gateway
+    <<: *common
+    ports: ["8080:8080"]
+  auth-service:
+    build: ./auth-service
+    <<: *common
+  content-service:        # no fixed port -> can be scaled; Eureka + LoadBalancer spread traffic
+    build: ./content-service
+    <<: *common
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:-scholarsphere-super-secret-key-change-me-in-production-2026}
+      SERVER_PORT: 8082
+      DB_HOST: host.docker.internal
+      DB_PORT: 5433
+      DB_NAME: root
+      DB_USER: root
+      DB_PASSWORD: admin
+  access-service:
+    build: ./access-service
+    <<: *common
+  usage-service:
+    build: ./usage-service
+    <<: *common
